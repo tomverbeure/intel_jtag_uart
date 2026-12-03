@@ -189,7 +189,7 @@ class intel_jtag_uart:
         else:
             raise Exception
 
-        self.handle = self.open(cable_name_b, device_nr, instance_nr, exe_name)
+        self.handle = self.open(cable_name_b, device_nr, instance_nr, self.exe_name)
         if self.handle is None:
             err_str = self.get_error_msg()
             raise Exception(err_str)
