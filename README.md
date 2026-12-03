@@ -31,6 +31,8 @@ shared library, which provides lower level JTAG-related functions.
 * Use some variation of the script below:
 
 ```python
+import sys
+import time
 import intel_jtag_uart
 
 try:
@@ -40,7 +42,9 @@ except Exception as e:
     print(e)
     sys.exit(0)
 
-ju.write(b'r')
+if ju.write(b'r') != 1:
+    ju.close()
+    raise RuntimeError("JTAG UART did not accept the command")
 time.sleep(1)
 print("read: ", ju.read())
 ```
@@ -48,6 +52,11 @@ print("read: ", ju.read())
 The script sends `r` to the JTAG UART, waits 1 seconds for a reply, and reads the
 reply, if there is any. If you have an Arrow/Terasic DECA FPGA board, you can check
 things out right away with a [precompiled example bitstream](https://github.com/tomverbeure/intel_jtag_uart/tree/main/example/arrow_deca).
+
+`write(data)` returns the number of bytes accepted by the native send buffer.
+For streaming transfers, retry only `data[bytes_written:]` after a short write;
+zero means no progress, so use a deadline and avoid a busy retry loop. The
+example above fails explicitly rather than silently ignoring an incomplete write.
 
 ## Full List of Functions/Methods
 

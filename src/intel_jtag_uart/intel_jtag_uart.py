@@ -275,6 +275,10 @@ class intel_jtag_uart:
         data_bytes : a Python bytes object
         flush      : when True, immediately transmit the data to the JTAG UART. (default = True)
 
+        Returns the number of bytes accepted, which may be less than len(data_bytes).
+        Callers must retry the remaining bytes after a short write. A return value
+        of zero means no progress was made. This method does not retry writes.
+
         Raises an exception when the connection with the JTAG UART is broken.
         """
 
@@ -289,6 +293,8 @@ class intel_jtag_uart:
 
         if flush:
             self.flush()
+
+        return bytes_written
 
     def read(self):
         """Read from the JTAG UART.

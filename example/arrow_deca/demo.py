@@ -28,7 +28,9 @@ print("cable warning   : ", ju.cable_warning())
 print("info            : ", ju.get_info())
 print("setup done      : ", ju.is_setup_done())
 
-ju.write(b'hr')
+if ju.write(b'hr') != 2:
+    ju.close()
+    raise RuntimeError("JTAG UART did not accept the complete command")
 time.sleep(1)
 print("bytes available : ", ju.bytes_available())
 print("read            : ", ju.read())
