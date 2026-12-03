@@ -1,59 +1,51 @@
 #! /usr/bin/env python3
 
-import sys, platform
+import platform
 import ctypes, ctypes.util
 import os.path
 
 from ctypes import POINTER
 
-if platform.uname().system == "Windows":
-    system                    = "Windows"
+system = platform.uname().system
+if system == "Windows":
     libjtag_client_filename   = 'jtag_client.dll'
     libjtag_atlantic_filename = 'jtag_atlantic.dll'
     bin_dir                   = 'bin64'
-elif platform.uname().system == "Linux":
-    system                    = "Linux"
+elif system == "Linux":
     libjtag_client_filename   = 'libjtag_client.so'
     libjtag_atlantic_filename = 'libjtag_atlantic.so'
     bin_dir                   = 'linux64'
+else:
+    raise OSError("Unsupported platform {!r}; only Linux and Windows are supported".format(system))
 
 def load_shared_library(lib_filename):
-    try:
-        # https://stackoverflow.com/questions/2327344/ctypes-loading-a-c-shared-library-that-has-dependencies
-        # Use RTLD_GLOBAL to load the libjtag_client symbols into a global symbol space.
-        # If you don't do this, then libjtag_atlantic can't find symbols from libjtag_client.
+    """Load a library from the module directory, cwd, OS search, or Quartus.
 
-        # Look in the directory where this file is located
-        prefix = os.path.dirname(os.path.realpath(__file__)) + os.path.sep
-        lib = ctypes.CDLL(prefix + os.path.sep + lib_filename, mode=ctypes.RTLD_GLOBAL)
-        return lib
-    
-    except Exception as e:
-    
-        try: 
-            # Look in the directory of the executable
-            prefix = "." + os.path.sep
-            lib = ctypes.CDLL(prefix + lib_filename, mode=ctypes.RTLD_GLOBAL)
-            return lib
-    
-        except Exception as e:
+    Raise OSError with the searched paths, configuration guidance, and the
+    original load failure as its cause when no location succeeds.
+    """
+    paths = [
+        os.path.join(os.path.dirname(os.path.realpath(__file__)), lib_filename),
+        os.path.join('.', lib_filename),
+        lib_filename,
+    ]
+    quartus_rootdir = os.environ.get('QUARTUS_ROOTDIR')
+    if quartus_rootdir:
+        paths.append(os.path.join(quartus_rootdir, bin_dir, lib_filename))
 
-            try: 
-                # General OS search (e.g. LD_LIBRARY_PATH)
-                lib = ctypes.CDLL(lib_filename, mode=ctypes.RTLD_GLOBAL)
-                return lib
+    for path in paths:
+        try:
+            # Export libjtag_client symbols so libjtag_atlantic can find them.
+            return ctypes.CDLL(path, mode=ctypes.RTLD_GLOBAL)
+        except OSError as error:
+            last_error = error
 
-            except Exception as e:
-
-                try:
-                    # Look in $QUARTUS_ROOTDIR
-                    prefix = os.environ['QUARTUS_ROOTDIR'] + os.path.sep + bin_dir + os.path.sep
-                    lib = ctypes.CDLL(prefix + lib_filename, mode=ctypes.RTLD_GLOBAL)
-                    return lib
-
-                except Exception as e:
-                    print(e)
-                    sys.exit(0)
+    message = "Unable to load {!r} on {}. Searched: {}.".format(
+        lib_filename, system, ', '.join(repr(path) for path in paths))
+    if not quartus_rootdir:
+        message += " QUARTUS_ROOTDIR is not set or is empty; set it to the Quartus installation directory."
+    message += " Last load error: {}".format(last_error)
+    raise OSError(message) from last_error
 
 libjtag_client   = load_shared_library(libjtag_client_filename)
 libjtag_atlantic = load_shared_library(libjtag_atlantic_filename)

@@ -12,6 +12,11 @@ modern Quartus installation. (`jtag_atlantic` is the internal code name for the 
 To use this module, you need access to the `jtag_atlantic` shared library as well as the `jtag_client`
 shared library, which provides lower level JTAG-related functions.
 
+Supported platforms are Linux and Windows, with matching Quartus native libraries.
+macOS is not supported. Import raises `OSError` on unsupported platforms or when
+required libraries cannot be loaded; it does not terminate the application.
+Library-load errors include the attempted paths and chain the original failure.
+
 ## Usage
 
 * Install this package with `pip3 install intel_jtag_uart`.
@@ -20,10 +25,10 @@ shared library, which provides lower level JTAG-related functions.
     The module uses the following sequence to find these libraries:
 
     1. Look in the directory in which `intel_jtag_uart.py` is located
-    1. Look in the directory in which the executable that uses this module is located
+    1. Look in the current working directory
     1. Use the OS-provided way to find shared libraries. (E.g. for Linux, it will check
        the directories of the `$LD_LIBRARY_PATH` environment variable.) 
-    1. Look in the `$QUARTUS_ROOTDIR` directory
+    1. Look in `$QUARTUS_ROOTDIR/linux64` (Linux) or `$QUARTUS_ROOTDIR/bin64` (Windows), when `QUARTUS_ROOTDIR` is set
 
     Most default Quartus installations will have `$QUARTUS_ROOTDIR` environment variable
     set to the correct directory, so everything should just work&trade;.
