@@ -299,23 +299,27 @@ class intel_jtag_uart:
     def read(self):
         """Read from the JTAG UART.
 
-        Returns a bytes object.
+        Returns only the bytes actually read, or b'' when no data is available.
 
         Raises an exception when the connection with the JTAG UART is broken.
         """
-        buf_len     = self.bytes_available()
-        buf         = bytes(buf_len)
+        buf_len = self.bytes_available()
+        if buf_len < 0:
+            raise Exception("Connection broken")
+        if buf_len == 0:
+            return b''
 
+        buf = ctypes.create_string_buffer(buf_len)
         bytes_read = intel_jtag_uart.function_table['jtagatlantic_read']['ptr'](
                             self.handle,
-                            ctypes.c_char_p(buf),
+                            buf,
                             ctypes.c_uint(buf_len)
                         )
 
         if bytes_read == -1:
             raise Exception("Connection broken")
 
-        return buf
+        return buf.raw[:bytes_read]
 
     def flush(self):
         """Send all data that was queued up by the write() command to the JTAG UART."""
