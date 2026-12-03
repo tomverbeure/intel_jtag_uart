@@ -202,12 +202,21 @@ class intel_jtag_uart:
 
         return handle
 
-    def close(self):
-        """Close the connection with the JTAG UART."""
+    def _require_handle(self):
+        if not self.handle:
+            raise RuntimeError("JTAG UART connection is closed")
+        return self.handle
 
-        intel_jtag_uart.function_table['jtagatlantic_close']['ptr'](
-                            self.handle
-                        )
+    def close(self):
+        """Invalidate the handle and close the connection only once.
+
+        Repeated calls have no effect, even if the native close raised an exception.
+        """
+
+        handle = self.handle
+        self.handle = None
+        if handle:
+            intel_jtag_uart.function_table['jtagatlantic_close']['ptr'](handle)
 
     def get_error_nr(self):
         """Get the integer value of the last error.
@@ -245,6 +254,8 @@ class intel_jtag_uart:
         * cable name
         * device number
         * instance number
+
+        Raises RuntimeError when the connection is closed.
         """
 
         cable_name  = ctypes.c_char_p()
@@ -252,7 +263,7 @@ class intel_jtag_uart:
         instance_nr = ctypes.c_int()
 
         intel_jtag_uart.function_table['jtagatlantic_get_info']['ptr'](
-                            self.handle,
+                            self._require_handle(),
                             ctypes.byref(cable_name),
                             ctypes.byref(device_nr),
                             ctypes.byref(instance_nr)
@@ -272,10 +283,11 @@ class intel_jtag_uart:
         of zero means no progress was made. This method does not retry writes.
 
         Raises an exception when the connection with the JTAG UART is broken.
+        Raises RuntimeError when the connection is closed.
         """
 
         bytes_written = intel_jtag_uart.function_table['jtagatlantic_write']['ptr'](
-                            self.handle,
+                            self._require_handle(),
                             ctypes.c_char_p(data_bytes),
                             ctypes.c_uint(len(data_bytes))
                         )
@@ -294,6 +306,7 @@ class intel_jtag_uart:
         Returns only the bytes actually read, or b'' when no data is available.
 
         Raises an exception when the connection with the JTAG UART is broken.
+        Raises RuntimeError when the connection is closed.
         """
         buf_len = self.bytes_available()
         if buf_len < 0:
@@ -314,22 +327,31 @@ class intel_jtag_uart:
         return buf.raw[:bytes_read]
 
     def flush(self):
-        """Send all data that was queued up by the write() command to the JTAG UART."""
+        """Send all data queued up by write() to the JTAG UART.
+
+        Raises RuntimeError when the connection is closed.
+        """
         intel_jtag_uart.function_table['jtagatlantic_flush']['ptr'](
-                            self.handle
+                            self._require_handle()
                         )
 
     def bytes_available(self):
-        """Number of bytes that were fetched from the JTAG UART and waiting to be read."""
+        """Number of bytes fetched from the JTAG UART and waiting to be read.
+
+        Raises RuntimeError when the connection is closed.
+        """
         nr_bytes = intel_jtag_uart.function_table['jtagatlantic_bytes_available']['ptr'](
-                            self.handle
+                            self._require_handle()
                         )
         return nr_bytes
 
     def cable_warning(self):
-        """Check if the given JTAG cable supports JTAG UART transfers."""
+        """Check if the given JTAG cable supports JTAG UART transfers.
+
+        Raises RuntimeError when the connection is closed.
+        """
         status = intel_jtag_uart.function_table['jtagatlantic_cable_warning']['ptr'](
-                            self.handle
+                            self._require_handle()
                         )
         return status != 0
 
@@ -340,23 +362,31 @@ class intel_jtag_uart:
         the transactions will be stalled until ready.
 
         In most circumstances, calling this function is not needed.
+
+        Raises RuntimeError when the connection is closed.
         """
         status = intel_jtag_uart.function_table['jtagatlantic_is_setup_done']['ptr'](
-                            self.handle
+                            self._require_handle()
                         )
         return status != 0
 
     def wait_open(self):
-        """Unknown functionality. Included for completeness."""
+        """Unknown functionality. Included for completeness.
+
+        Raises RuntimeError when the connection is closed.
+        """
         status = intel_jtag_uart.function_table['jtagatlantic_wait_open']['ptr'](
-                            self.handle
+                            self._require_handle()
                         )
         return status
 
     def scan_thread(self):
-        """Unknown functionality. Included for completeness."""
+        """Unknown functionality. Included for completeness.
+
+        Raises RuntimeError when the connection is closed.
+        """
         status = intel_jtag_uart.function_table['jtagatlantic_scan_thread']['ptr'](
-                            self.handle
+                            self._require_handle()
                         )
         return status
 
